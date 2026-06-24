@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:form_to_excel_tool/models/forms.dart';
 import 'package:form_to_excel_tool/utils/colors.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'services/question_store.dart';
 import 'services/translations_store.dart';
@@ -55,15 +56,38 @@ class _AppShell extends StatelessWidget {
       child: Scaffold(
         appBar: AppBar(
           iconTheme: IconThemeData(color: validateColorFromSurface(theme.primaryColor)),
-          title: Text(
-            title,
-            style: theme.textTheme.titleLarge?.copyWith(color: validateColorFromSurface(theme.primaryColor)),
+          title: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                title,
+                style: theme.textTheme.titleLarge?.copyWith(color: validateColorFromSurface(theme.primaryColor)),
+              ),
+              TextButton(
+                onPressed: () {
+                  launchUrl(Uri.parse('https://www.luisrogelioreyes.com/about'));
+                },
+                child: Text(
+                  t.tr('developed_by'),
+                  style: theme.textTheme.bodySmall?.copyWith(color: validateColorFromSurface(theme.primaryColor)),
+                ),
+              ),
+              TextButton(
+                onPressed: () {
+                  launchUrl(Uri.parse('https://github.com/LuisReyes98/form_to_spreadsheet_tool'));
+                },
+                child: Text(
+                  t.tr('github_repo'),
+                  style: theme.textTheme.bodySmall?.copyWith(color: validateColorFromSurface(theme.primaryColor)),
+                ),
+              ),
+            ],
           ),
           centerTitle: false,
           backgroundColor: theme.primaryColor,
           bottom: TabBar(
             labelColor: validateColorFromSurface(theme.primaryColor),
-            unselectedLabelColor: validateColorFromSurface(theme.primaryColor).withOpacity(0.6),
+            unselectedLabelColor: validateColorFromSurface(theme.primaryColor).withValues(alpha: 0.6),
             tabs: [
               Tab(icon: const Icon(Icons.edit_note), text: t.tr('tab_questions')),
               Tab(icon: const Icon(Icons.assignment), text: t.tr('tab_answer')),

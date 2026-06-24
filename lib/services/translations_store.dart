@@ -120,6 +120,11 @@ class TranslationService extends ChangeNotifier {
       'excel_header_answer': 'Answer',
       'excel_yes': 'Yes',
       'excel_no': 'No',
+
+      // AppBar
+      "github_repo": "GitHub Repository",
+      "about": "About",
+      "developed_by": "Developed by @LuisReyes98",
     },
     'es': {
       // App shell
@@ -200,6 +205,11 @@ class TranslationService extends ChangeNotifier {
       'excel_header_answer': 'Respuesta',
       'excel_yes': 'Sí',
       'excel_no': 'No',
+
+      // AppBar
+      "github_repo": "Repositorio GitHub",
+      "about": "Acerca de",
+      "developed_by": "Desarrollado por @LuisReyes98",
     },
   };
 }
