@@ -25,6 +25,7 @@ bool exportToExcel(
     }
 
     final sheet = excel[sheetName];
+    // sheet.cell(CellIndex.indexByString('A2')).cellStyle = CellStyle(bold: true, fontSize: 50);
 
     // Header row
     sheet.appendRow([
@@ -32,6 +33,10 @@ bool exportToExcel(
       TextCellValue(t.tr('excel_header_type')),
       TextCellValue(t.tr('excel_header_answer')),
     ]);
+
+    sheet.setColumnAutoFit(0);
+    sheet.setColumnAutoFit(1);
+    sheet.setColumnAutoFit(2);
 
     // Data rows
     for (final q in questions) {

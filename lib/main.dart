@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:form_to_excel_tool/models/forms.dart';
 import 'package:form_to_excel_tool/utils/colors.dart';
 import 'package:provider/provider.dart';
 
@@ -45,7 +46,7 @@ class _AppShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.watch<TranslationService>();
-    final currentForm = context.watch<FormStore>().currentForm;
+    final QuestionForm? currentForm = context.watch<FormStore>().currentForm;
     final title = currentForm?.title ?? t.tr('app_title');
     final theme = Theme.of(context);
 

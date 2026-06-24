@@ -15,7 +15,6 @@ class AnswerView extends StatefulWidget {
 }
 
 class _AnswerViewState extends State<AnswerView> {
-  final Map<String, dynamic> _answers = {};
   String? _lastFormId;
   final Map<String, TextEditingController> _textCtrls = {};
 
@@ -27,20 +26,30 @@ class _AnswerViewState extends State<AnswerView> {
     super.dispose();
   }
 
-  void _clearAnswersIfFormChanged(String? currentFormId) {
+  void _clearAnswersIfFormChanged(String? currentFormId, FormStore? store) {
+    debugPrint('Current form ID: $currentFormId, last form ID: $_lastFormId');
     if (currentFormId == _lastFormId) return;
     _lastFormId = currentFormId;
-    _answers.clear();
     for (final c in _textCtrls.values) {
       c.dispose();
     }
     _textCtrls.clear();
   }
 
-  TextEditingController _ctrlFor(String id) {
+  void _clearAnswersFromStore(FormStore? store) {
+    store?.clearCurrentAnswers();
+    for (final c in _textCtrls.values) {
+      c.dispose();
+    }
+    _textCtrls.clear();
+  }
+
+  TextEditingController _ctrlFor(String id, FormStore store) {
     return _textCtrls.putIfAbsent(id, () {
-      final ctrl = TextEditingController(text: _answers[id]?.toString() ?? '');
-      ctrl.addListener(() => _answers[id] = ctrl.text);
+      final ctrl = TextEditingController(text: store.currentAnswers[id]?.toString() ?? '');
+      ctrl.addListener(() {
+        store.updateCurrentAnswer(id, ctrl.text);
+      });
       return ctrl;
     });
   }
@@ -52,9 +61,10 @@ class _AnswerViewState extends State<AnswerView> {
       _showSnack(t.tr('no_questions_to_export'));
       return;
     }
+    debugPrint('Exporting ${formStore.currentAnswers} questions to Excel...');
     final formTitle = formStore.currentForm?.title ?? 'form';
     final safeName = formTitle.replaceAll(RegExp(r'[^\w\s]'), '').trim();
-    final ok = exportToExcel(questions, _answers, t, fileName: '${safeName}_answers.xlsx');
+    final ok = exportToExcel(questions, formStore.currentAnswers, t, fileName: '${safeName}_answers.xlsx');
     _showSnack(ok ? t.tr('export_success') : t.tr('export_failure'));
   }
 
@@ -66,12 +76,18 @@ class _AnswerViewState extends State<AnswerView> {
   }
 
   @override
+  void initState() {
+    super.initState();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final t = context.watch<TranslationService>();
     final store = context.watch<FormStore>();
     final questions = store.currentQuestions;
 
-    _clearAnswersIfFormChanged(store.selectedFormId);
+    final Map<String, dynamic> currentAnswers = store.currentAnswers;
+    _clearAnswersIfFormChanged(store.currentForm?.id, store);
 
     return Scaffold(
       body: questions.isEmpty
@@ -81,18 +97,30 @@ class _AnswerViewState extends State<AnswerView> {
               itemCount: questions.length,
               itemBuilder: (context, i) => _QuestionAnswerCard(
                 question: questions[i],
-                answers: _answers,
-                ctrlFor: _ctrlFor,
+                answers: currentAnswers,
+                ctrlFor: (id) => _ctrlFor(id, store),
                 onChanged: () => setState(() {}),
                 t: t,
               ),
             ),
       floatingActionButton: questions.isEmpty
           ? null
-          : FloatingActionButton.extended(
-              onPressed: () => _export(t),
-              icon: const Icon(Icons.download),
-              label: Text(t.tr('export_excel')),
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 5,
+              children: [
+                FloatingActionButton.extended(
+                  backgroundColor: Theme.of(context).colorScheme.errorContainer,
+                  onPressed: () => _clearAnswersFromStore(store),
+                  icon: const Icon(Icons.delete_outline),
+                  label: Text(t.tr('clear_form')),
+                ),
+                FloatingActionButton.extended(
+                  onPressed: () => _export(t),
+                  icon: const Icon(Icons.download),
+                  label: Text(t.tr('export_excel')),
+                ),
+              ],
             ),
     );
   }
@@ -108,24 +136,16 @@ class _EmptyAnswerState extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            Icons.assignment_outlined,
-            size: 72,
-            color: Theme.of(context).colorScheme.outlineVariant,
-          ),
+          Icon(Icons.assignment_outlined, size: 72, color: Theme.of(context).colorScheme.outlineVariant),
           const SizedBox(height: 16),
           Text(
             t.tr('no_questions_answer'),
-            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  color: Theme.of(context).colorScheme.outline,
-                ),
+            style: Theme.of(context).textTheme.headlineSmall?.copyWith(color: Theme.of(context).colorScheme.outline),
           ),
           const SizedBox(height: 8),
           Text(
             t.tr('no_questions_answer_hint'),
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: Theme.of(context).colorScheme.outline,
-                ),
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.outline),
           ),
         ],
       ),
@@ -171,10 +191,7 @@ class _QuestionAnswerCard extends StatelessWidget {
       case QuestionType.text:
         return TextField(
           controller: ctrlFor(question.id),
-          decoration: InputDecoration(
-            hintText: t.tr('text_answer_hint'),
-            border: const OutlineInputBorder(),
-          ),
+          decoration: InputDecoration(hintText: t.tr('text_answer_hint'), border: const OutlineInputBorder()),
           minLines: 1,
           maxLines: 4,
         );
@@ -182,14 +199,9 @@ class _QuestionAnswerCard extends StatelessWidget {
       case QuestionType.number:
         return TextField(
           controller: ctrlFor(question.id),
-          decoration: InputDecoration(
-            hintText: t.tr('number_answer_hint'),
-            border: const OutlineInputBorder(),
-          ),
+          decoration: InputDecoration(hintText: t.tr('number_answer_hint'), border: const OutlineInputBorder()),
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          inputFormatters: [
-            FilteringTextInputFormatter.allow(RegExp(r'[0-9.\-]')),
-          ],
+          inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.\-]'))],
         );
 
       case QuestionType.yesNo:
@@ -225,12 +237,7 @@ class _YesNoInput extends StatelessWidget {
   final String noLabel;
   final ValueChanged<bool> onChanged;
 
-  const _YesNoInput({
-    required this.value,
-    required this.yesLabel,
-    required this.noLabel,
-    required this.onChanged,
-  });
+  const _YesNoInput({required this.value, required this.yesLabel, required this.noLabel, required this.onChanged});
 
   @override
   Widget build(BuildContext context) {
@@ -271,12 +278,7 @@ class _MultiChoiceInput extends StatelessWidget {
       },
       child: Column(
         children: options.map((opt) {
-          return RadioListTile<String>(
-            title: Text(opt),
-            value: opt,
-            dense: true,
-            contentPadding: EdgeInsets.zero,
-          );
+          return RadioListTile<String>(title: Text(opt), value: opt, dense: true, contentPadding: EdgeInsets.zero);
         }).toList(),
       ),
     );

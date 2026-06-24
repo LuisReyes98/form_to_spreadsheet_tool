@@ -11,7 +11,7 @@ class FormStore extends ChangeNotifier {
   static const _formCounterKey = 'form_id_counter';
   static const _questionCounterKey = 'question_id_counter';
 
-  final List<QuestionForms> _forms = [];
+  final List<QuestionForm> _forms = [];
   String? _selectedFormId;
   int _formCounter = 0;
   int _questionCounter = 0;
@@ -20,11 +20,11 @@ class FormStore extends ChangeNotifier {
   // Getters
   // ---------------------------------------------------------------------------
 
-  List<QuestionForms> get forms => List.unmodifiable(_forms);
+  List<QuestionForm> get forms => List.unmodifiable(_forms);
 
   String? get selectedFormId => _selectedFormId;
 
-  QuestionForms? get currentForm {
+  QuestionForm? get currentForm {
     if (_selectedFormId == null) return null;
     try {
       return _forms.firstWhere((f) => f.id == _selectedFormId);
@@ -33,8 +33,24 @@ class FormStore extends ChangeNotifier {
     }
   }
 
-  List<Question> get currentQuestions =>
-      currentForm?.questions ?? const [];
+  List<Question> get currentQuestions => currentForm?.questions ?? const [];
+
+  Map<String, dynamic> currentAnswers = {};
+
+  Future<void> setCurrentAnswers(Map<String, dynamic> answers) async {
+    currentAnswers = answers;
+    notifyListeners();
+  }
+
+  Future<void> updateCurrentAnswer(String questionId, dynamic answer) async {
+    currentAnswers[questionId] = answer;
+    // notifyListeners();
+  }
+
+  Future<void> clearCurrentAnswers() async {
+    currentAnswers.clear();
+    notifyListeners();
+  }
 
   // ---------------------------------------------------------------------------
   // Load / Persist
@@ -64,10 +80,7 @@ class FormStore extends ChangeNotifier {
 
   Future<void> _persist() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(
-      _storageKey,
-      jsonEncode(FormStorage(forms: _forms).toJson()),
-    );
+    await prefs.setString(_storageKey, jsonEncode(FormStorage(forms: _forms).toJson()));
     await prefs.setInt(_formCounterKey, _formCounter);
     await prefs.setInt(_questionCounterKey, _questionCounter);
     if (_selectedFormId != null) {
@@ -83,11 +96,7 @@ class FormStore extends ChangeNotifier {
   String _nextQuestionId() => 'q${++_questionCounter}';
 
   Future<void> addForm(String title) async {
-    final form = QuestionForms(
-      id: _nextFormId(),
-      title: title.trim(),
-      questions: [],
-    );
+    final form = QuestionForm(id: _nextFormId(), title: title.trim(), questions: []);
     _forms.add(form);
     _selectedFormId ??= form.id;
     notifyListeners();
@@ -114,6 +123,8 @@ class FormStore extends ChangeNotifier {
   void selectForm(String formId) {
     if (_selectedFormId == formId) return;
     _selectedFormId = formId;
+    currentAnswers.clear();
+
     notifyListeners();
     _persist();
   }
@@ -157,7 +168,7 @@ class FormStore extends ChangeNotifier {
     await _persist();
   }
 
-  void _updateCurrentForm(QuestionForms updated) {
+  void _updateCurrentForm(QuestionForm updated) {
     final index = _forms.indexWhere((f) => f.id == updated.id);
     if (index == -1) return;
     _forms[index] = updated;

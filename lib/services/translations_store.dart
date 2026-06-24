@@ -5,10 +5,7 @@ class TranslationService extends ChangeNotifier {
   static const _prefsKey = 'app_language';
   static const defaultLanguage = 'en';
 
-  static const supportedLanguages = {
-    'en': 'English',
-    'es': 'Español',
-  };
+  static const supportedLanguages = {'en': 'English', 'es': 'Español'};
 
   String _currentLanguage = defaultLanguage;
   String get currentLanguage => _currentLanguage;
@@ -97,6 +94,7 @@ class TranslationService extends ChangeNotifier {
       'no_questions_answer': 'No questions to answer',
       'no_questions_answer_hint': 'Go to the Questions tab to create some first',
       'export_excel': 'Export to Excel',
+      'clear_form': 'Clear Form',
 
       // Question form dialog
       'edit_question_dialog_title': 'Edit Question',
@@ -176,6 +174,7 @@ class TranslationService extends ChangeNotifier {
       'no_questions_answer': 'Sin preguntas para responder',
       'no_questions_answer_hint': 'Ve a la pestaña de Preguntas para crear algunas primero',
       'export_excel': 'Exportar a Excel',
+      'clear_form': 'Limpiar Formulario',
 
       // Question form dialog
       'edit_question_dialog_title': 'Editar Pregunta',
