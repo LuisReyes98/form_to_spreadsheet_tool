@@ -1,32 +1,47 @@
 import 'package:excel_community/excel_community.dart';
 
 import '../models/question.dart';
+import 'translations_store.dart';
 
 /// Builds a .xlsx workbook from [questions] and their [answers] map,
 /// then triggers a browser download on Flutter web.
 ///
 /// [answers] is keyed by [Question.id].
 /// Returns true if the export succeeded.
-bool exportToExcel(List<Question> questions, Map<String, dynamic> answers, {String fileName = 'form_answers.xlsx'}) {
+bool exportToExcel(
+  List<Question> questions,
+  Map<String, dynamic> answers,
+  TranslationService t, {
+  String fileName = 'form_answers.xlsx',
+}) {
   try {
     final excel = Excel.createExcel();
 
-    // Remove the default 'Sheet1' that Excel.createExcel() inserts.
+    // Remove the default sheet that Excel.createExcel() inserts.
+    final sheetName = t.tr('excel_sheet_name');
     final defaultSheet = excel.getDefaultSheet();
-    if (defaultSheet != null && defaultSheet != 'Answers') {
+    if (defaultSheet != null && defaultSheet != sheetName) {
       excel.delete(defaultSheet);
     }
 
-    final sheet = excel['Answers'];
+    final sheet = excel[sheetName];
 
     // Header row
-    sheet.appendRow([TextCellValue('Question'), TextCellValue('Type'), TextCellValue('Answer')]);
+    sheet.appendRow([
+      TextCellValue(t.tr('excel_header_question')),
+      TextCellValue(t.tr('excel_header_type')),
+      TextCellValue(t.tr('excel_header_answer')),
+    ]);
 
     // Data rows
     for (final q in questions) {
       final raw = answers[q.id];
-      final answerText = _formatAnswer(q, raw);
-      sheet.appendRow([TextCellValue(q.title), TextCellValue(q.type.displayName), TextCellValue(answerText)]);
+      final answerText = _formatAnswer(q, raw, t);
+      sheet.appendRow([
+        TextCellValue(q.title),
+        TextCellValue(t.tr(q.type.labelKey)),
+        TextCellValue(answerText),
+      ]);
     }
 
     // On web this triggers a browser download and also returns the bytes.
@@ -39,11 +54,11 @@ bool exportToExcel(List<Question> questions, Map<String, dynamic> answers, {Stri
   }
 }
 
-String _formatAnswer(Question question, dynamic raw) {
+String _formatAnswer(Question question, dynamic raw, TranslationService t) {
   if (raw == null) return '';
   switch (question.type) {
     case QuestionType.yesNo:
-      return (raw as bool) ? 'Yes' : 'No';
+      return (raw as bool) ? t.tr('excel_yes') : t.tr('excel_no');
     case QuestionType.multipleChoice:
     case QuestionType.text:
     case QuestionType.number:

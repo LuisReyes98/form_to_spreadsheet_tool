@@ -4,16 +4,17 @@ enum QuestionType {
   yesNo,
   multipleChoice;
 
-  String get displayName {
+  /// Translation key for this type's display label.
+  String get labelKey {
     switch (this) {
       case QuestionType.text:
-        return 'Text';
+        return 'question_type_text';
       case QuestionType.number:
-        return 'Number';
+        return 'question_type_number';
       case QuestionType.yesNo:
-        return 'Yes / No';
+        return 'question_type_yes_no';
       case QuestionType.multipleChoice:
-        return 'Multiple Choice';
+        return 'question_type_multiple_choice';
     }
   }
 }

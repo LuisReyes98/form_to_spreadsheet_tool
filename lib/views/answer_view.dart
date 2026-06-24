@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
 
 import '../models/question.dart';
 import '../services/excel_export.dart';
 import '../services/question_store.dart';
+import '../services/translations_store.dart';
 
 class AnswerView extends StatefulWidget {
   const AnswerView({super.key});
@@ -13,10 +15,8 @@ class AnswerView extends StatefulWidget {
 }
 
 class _AnswerViewState extends State<AnswerView> {
-  /// Answers keyed by Question.id.
   final Map<String, dynamic> _answers = {};
-
-  /// TextEditingControllers for text/number questions.
+  String? _lastFormId;
   final Map<String, TextEditingController> _textCtrls = {};
 
   @override
@@ -27,6 +27,16 @@ class _AnswerViewState extends State<AnswerView> {
     super.dispose();
   }
 
+  void _clearAnswersIfFormChanged(String? currentFormId) {
+    if (currentFormId == _lastFormId) return;
+    _lastFormId = currentFormId;
+    _answers.clear();
+    for (final c in _textCtrls.values) {
+      c.dispose();
+    }
+    _textCtrls.clear();
+  }
+
   TextEditingController _ctrlFor(String id) {
     return _textCtrls.putIfAbsent(id, () {
       final ctrl = TextEditingController(text: _answers[id]?.toString() ?? '');
@@ -35,14 +45,17 @@ class _AnswerViewState extends State<AnswerView> {
     });
   }
 
-  void _export() {
-    final questions = questionStore.questions;
+  void _export(TranslationService t) {
+    final formStore = context.read<FormStore>();
+    final questions = formStore.currentQuestions;
     if (questions.isEmpty) {
-      _showSnack('No questions to export');
+      _showSnack(t.tr('no_questions_to_export'));
       return;
     }
-    final ok = exportToExcel(questions, _answers);
-    _showSnack(ok ? 'Exported! Check your downloads.' : 'Export failed — see console.');
+    final formTitle = formStore.currentForm?.title ?? 'form';
+    final safeName = formTitle.replaceAll(RegExp(r'[^\w\s]'), '').trim();
+    final ok = exportToExcel(questions, _answers, t, fileName: '${safeName}_answers.xlsx');
+    _showSnack(ok ? t.tr('export_success') : t.tr('export_failure'));
   }
 
   void _showSnack(String message) {
@@ -54,37 +67,41 @@ class _AnswerViewState extends State<AnswerView> {
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: questionStore,
-      builder: (context, _) {
-        final questions = questionStore.questions;
-        return Scaffold(
-          body: questions.isEmpty
-              ? _EmptyAnswerState()
-              : ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 100),
-                  itemCount: questions.length,
-                  itemBuilder: (context, i) => _QuestionAnswerCard(
-                    question: questions[i],
-                    answers: _answers,
-                    ctrlFor: _ctrlFor,
-                    onChanged: () => setState(() {}),
-                  ),
-                ),
-          floatingActionButton: questions.isEmpty
-              ? null
-              : FloatingActionButton.extended(
-                  onPressed: _export,
-                  icon: const Icon(Icons.download),
-                  label: const Text('Export to Excel'),
-                ),
-        );
-      },
+    final t = context.watch<TranslationService>();
+    final store = context.watch<FormStore>();
+    final questions = store.currentQuestions;
+
+    _clearAnswersIfFormChanged(store.selectedFormId);
+
+    return Scaffold(
+      body: questions.isEmpty
+          ? _EmptyAnswerState(t: t)
+          : ListView.builder(
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 100),
+              itemCount: questions.length,
+              itemBuilder: (context, i) => _QuestionAnswerCard(
+                question: questions[i],
+                answers: _answers,
+                ctrlFor: _ctrlFor,
+                onChanged: () => setState(() {}),
+                t: t,
+              ),
+            ),
+      floatingActionButton: questions.isEmpty
+          ? null
+          : FloatingActionButton.extended(
+              onPressed: () => _export(t),
+              icon: const Icon(Icons.download),
+              label: Text(t.tr('export_excel')),
+            ),
     );
   }
 }
 
 class _EmptyAnswerState extends StatelessWidget {
+  final TranslationService t;
+  const _EmptyAnswerState({required this.t});
+
   @override
   Widget build(BuildContext context) {
     return Center(
@@ -98,14 +115,14 @@ class _EmptyAnswerState extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           Text(
-            'No questions to answer',
+            t.tr('no_questions_answer'),
             style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                   color: Theme.of(context).colorScheme.outline,
                 ),
           ),
           const SizedBox(height: 8),
           Text(
-            'Go to the Questions tab to create some first',
+            t.tr('no_questions_answer_hint'),
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                   color: Theme.of(context).colorScheme.outline,
                 ),
@@ -116,21 +133,19 @@ class _EmptyAnswerState extends StatelessWidget {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Per-question answer card
-// ---------------------------------------------------------------------------
-
 class _QuestionAnswerCard extends StatelessWidget {
   final Question question;
   final Map<String, dynamic> answers;
   final TextEditingController Function(String id) ctrlFor;
   final VoidCallback onChanged;
+  final TranslationService t;
 
   const _QuestionAnswerCard({
     required this.question,
     required this.answers,
     required this.ctrlFor,
     required this.onChanged,
+    required this.t,
   });
 
   @override
@@ -142,10 +157,7 @@ class _QuestionAnswerCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              question.title,
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
+            Text(question.title, style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 12),
             _buildInput(context),
           ],
@@ -159,9 +171,9 @@ class _QuestionAnswerCard extends StatelessWidget {
       case QuestionType.text:
         return TextField(
           controller: ctrlFor(question.id),
-          decoration: const InputDecoration(
-            hintText: 'Your answer…',
-            border: OutlineInputBorder(),
+          decoration: InputDecoration(
+            hintText: t.tr('text_answer_hint'),
+            border: const OutlineInputBorder(),
           ),
           minLines: 1,
           maxLines: 4,
@@ -170,9 +182,9 @@ class _QuestionAnswerCard extends StatelessWidget {
       case QuestionType.number:
         return TextField(
           controller: ctrlFor(question.id),
-          decoration: const InputDecoration(
-            hintText: '0',
-            border: OutlineInputBorder(),
+          decoration: InputDecoration(
+            hintText: t.tr('number_answer_hint'),
+            border: const OutlineInputBorder(),
           ),
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           inputFormatters: [
@@ -184,6 +196,8 @@ class _QuestionAnswerCard extends StatelessWidget {
         final current = answers[question.id] as bool?;
         return _YesNoInput(
           value: current,
+          yesLabel: t.tr('yes'),
+          noLabel: t.tr('no'),
           onChanged: (val) {
             answers[question.id] = val;
             onChanged();
@@ -195,6 +209,7 @@ class _QuestionAnswerCard extends StatelessWidget {
         return _MultiChoiceInput(
           options: question.options,
           value: current,
+          noOptionsMessage: t.tr('no_options'),
           onChanged: (val) {
             answers[question.id] = val;
             onChanged();
@@ -206,16 +221,23 @@ class _QuestionAnswerCard extends StatelessWidget {
 
 class _YesNoInput extends StatelessWidget {
   final bool? value;
+  final String yesLabel;
+  final String noLabel;
   final ValueChanged<bool> onChanged;
 
-  const _YesNoInput({required this.value, required this.onChanged});
+  const _YesNoInput({
+    required this.value,
+    required this.yesLabel,
+    required this.noLabel,
+    required this.onChanged,
+  });
 
   @override
   Widget build(BuildContext context) {
     return SegmentedButton<bool>(
-      segments: const [
-        ButtonSegment(value: true, label: Text('Yes'), icon: Icon(Icons.check)),
-        ButtonSegment(value: false, label: Text('No'), icon: Icon(Icons.close)),
+      segments: [
+        ButtonSegment(value: true, label: Text(yesLabel), icon: const Icon(Icons.check)),
+        ButtonSegment(value: false, label: Text(noLabel), icon: const Icon(Icons.close)),
       ],
       selected: value != null ? {value!} : {},
       emptySelectionAllowed: true,
@@ -229,19 +251,19 @@ class _YesNoInput extends StatelessWidget {
 class _MultiChoiceInput extends StatelessWidget {
   final List<String> options;
   final String? value;
+  final String noOptionsMessage;
   final ValueChanged<String> onChanged;
 
   const _MultiChoiceInput({
     required this.options,
     required this.value,
+    required this.noOptionsMessage,
     required this.onChanged,
   });
 
   @override
   Widget build(BuildContext context) {
-    if (options.isEmpty) {
-      return const Text('No options defined for this question.');
-    }
+    if (options.isEmpty) return Text(noOptionsMessage);
     return RadioGroup<String>(
       groupValue: value,
       onChanged: (v) {

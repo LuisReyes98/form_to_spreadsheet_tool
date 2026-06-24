@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../models/question.dart';
 import '../services/question_store.dart';
+import '../services/translations_store.dart';
 import '../widgets/question_form_dialog.dart';
 
 class EditorView extends StatelessWidget {
@@ -9,45 +11,46 @@ class EditorView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: questionStore,
-      builder: (context, _) {
-        final questions = questionStore.questions;
-        return Scaffold(
-          body: questions.isEmpty
-              ? _EmptyState()
-              : ReorderableListView.builder(
-                  padding: const EdgeInsets.only(bottom: 80),
-                  itemCount: questions.length,
-                  onReorderItem: questionStore.reorder,
-                  itemBuilder: (context, index) {
-                    final q = questions[index];
-                    return _QuestionTile(
-                      key: ValueKey(q.id),
-                      question: q,
-                      index: index,
-                    );
-                  },
-                ),
-          floatingActionButton: FloatingActionButton.extended(
-            onPressed: () => _addQuestion(context),
-            icon: const Icon(Icons.add),
-            label: const Text('Add Question'),
-          ),
-        );
-      },
+    final t = context.watch<TranslationService>();
+    final questions = context.watch<FormStore>().currentQuestions;
+    return Scaffold(
+      body: questions.isEmpty
+          ? _EmptyState(t: t)
+          : ReorderableListView.builder(
+              padding: const EdgeInsets.only(bottom: 80),
+              itemCount: questions.length,
+              onReorderItem: (oldIndex, newIndex) =>
+                  context.read<FormStore>().reorderQuestions(oldIndex, newIndex),
+              itemBuilder: (context, index) {
+                final q = questions[index];
+                return _QuestionTile(
+                  key: ValueKey(q.id),
+                  question: q,
+                  index: index,
+                  t: t,
+                );
+              },
+            ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => _addQuestion(context),
+        icon: const Icon(Icons.add),
+        label: Text(t.tr('add_question')),
+      ),
     );
   }
 
   Future<void> _addQuestion(BuildContext context) async {
     final result = await showQuestionFormDialog(context);
-    if (result != null) {
-      await questionStore.add(result);
+    if (result != null && context.mounted) {
+      await context.read<FormStore>().addQuestion(result);
     }
   }
 }
 
 class _EmptyState extends StatelessWidget {
+  final TranslationService t;
+  const _EmptyState({required this.t});
+
   @override
   Widget build(BuildContext context) {
     return Center(
@@ -61,14 +64,14 @@ class _EmptyState extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           Text(
-            'No questions yet',
+            t.tr('no_questions'),
             style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                   color: Theme.of(context).colorScheme.outline,
                 ),
           ),
           const SizedBox(height: 8),
           Text(
-            'Tap "Add Question" to get started',
+            t.tr('no_questions_hint'),
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                   color: Theme.of(context).colorScheme.outline,
                 ),
@@ -82,8 +85,14 @@ class _EmptyState extends StatelessWidget {
 class _QuestionTile extends StatelessWidget {
   final Question question;
   final int index;
+  final TranslationService t;
 
-  const _QuestionTile({required this.question, required this.index, super.key});
+  const _QuestionTile({
+    required this.question,
+    required this.index,
+    required this.t,
+    super.key,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -95,22 +104,19 @@ class _QuestionTile extends StatelessWidget {
           child: const Icon(Icons.drag_handle),
         ),
         title: Text(question.title),
-        subtitle: Text(question.type.displayName),
+        subtitle: Text(t.tr(question.type.labelKey)),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // Type badge
-            _TypeBadge(type: question.type),
-            // Edit
+            _TypeBadge(type: question.type, t: t),
             IconButton(
               icon: const Icon(Icons.edit_outlined),
-              tooltip: 'Edit question',
+              tooltip: t.tr('edit_question_tooltip'),
               onPressed: () => _editQuestion(context),
             ),
-            // Delete
             IconButton(
               icon: const Icon(Icons.delete_outline),
-              tooltip: 'Delete question',
+              tooltip: t.tr('delete_question_tooltip'),
               color: Theme.of(context).colorScheme.error,
               onPressed: () => _confirmDelete(context),
             ),
@@ -122,8 +128,8 @@ class _QuestionTile extends StatelessWidget {
 
   Future<void> _editQuestion(BuildContext context) async {
     final result = await showQuestionFormDialog(context, existing: question);
-    if (result != null) {
-      await questionStore.update(result.copyWith(id: question.id));
+    if (result != null && context.mounted) {
+      await context.read<FormStore>().updateQuestion(result.copyWith(id: question.id));
     }
   }
 
@@ -131,32 +137,33 @@ class _QuestionTile extends StatelessWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
-        title: const Text('Delete question?'),
-        content: Text('"${question.title}" will be permanently removed.'),
+        title: Text(t.tr('delete_question_title')),
+        content: Text(t.tr('delete_question_content', [question.title])),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
+            child: Text(t.tr('cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(true),
             style: FilledButton.styleFrom(
               backgroundColor: Theme.of(context).colorScheme.error,
             ),
-            child: const Text('Delete'),
+            child: Text(t.tr('delete')),
           ),
         ],
       ),
     );
-    if (confirmed == true) {
-      await questionStore.removeAt(index);
+    if (confirmed == true && context.mounted) {
+      await context.read<FormStore>().removeQuestionAt(index);
     }
   }
 }
 
 class _TypeBadge extends StatelessWidget {
   final QuestionType type;
-  const _TypeBadge({required this.type});
+  final TranslationService t;
+  const _TypeBadge({required this.type, required this.t});
 
   static const _icons = {
     QuestionType.text: Icons.text_fields,
@@ -169,7 +176,7 @@ class _TypeBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     return Chip(
       avatar: Icon(_icons[type], size: 16),
-      label: Text(type.displayName),
+      label: Text(t.tr(type.labelKey)),
       labelStyle: Theme.of(context).textTheme.labelSmall,
       padding: EdgeInsets.zero,
       visualDensity: VisualDensity.compact,

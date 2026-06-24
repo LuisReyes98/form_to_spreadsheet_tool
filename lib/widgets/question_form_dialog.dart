@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../models/question.dart';
+import '../services/translations_store.dart';
 
 /// Opens an AlertDialog to create or edit a [Question].
 /// Returns the completed [Question], or `null` if the user cancelled.
@@ -48,17 +50,14 @@ class _QuestionFormDialogState extends State<_QuestionFormDialog> {
   }
 
   void _syncOptionControllers() {
-    // Dispose extras
     while (_optionCtrls.length > _options.length) {
       _optionCtrls.removeLast().dispose();
     }
-    // Add missing
     while (_optionCtrls.length < _options.length) {
       _optionCtrls.add(
         TextEditingController(text: _options[_optionCtrls.length]),
       );
     }
-    // Sync text
     for (var i = 0; i < _optionCtrls.length; i++) {
       if (_optionCtrls[i].text != _options[i]) {
         _optionCtrls[i].text = _options[i];
@@ -91,18 +90,18 @@ class _QuestionFormDialogState extends State<_QuestionFormDialog> {
     });
   }
 
-  bool _validate() {
+  bool _validate(TranslationService t) {
     final title = _titleCtrl.text.trim();
     if (title.isEmpty) {
-      setState(() => _titleError = 'Title cannot be empty');
+      setState(() => _titleError = t.tr('question_title_label'));
       return false;
     }
     if (_type == QuestionType.multipleChoice) {
-      final opts = _optionCtrls.map((c) => c.text.trim()).toList();
-      final nonEmpty = opts.where((o) => o.isNotEmpty).toList();
-      if (nonEmpty.length < 2) {
+      final nonEmpty =
+          _optionCtrls.where((c) => c.text.trim().isNotEmpty).length;
+      if (nonEmpty < 2) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Add at least 2 non-empty options')),
+          SnackBar(content: Text(t.tr('min_options_error'))),
         );
         return false;
       }
@@ -111,28 +110,34 @@ class _QuestionFormDialogState extends State<_QuestionFormDialog> {
     return true;
   }
 
-  void _submit() {
-    if (!_validate()) return;
+  void _submit(TranslationService t) {
+    if (!_validate(t)) return;
 
     final title = _titleCtrl.text.trim();
     final options = _type == QuestionType.multipleChoice
-        ? _optionCtrls.map((c) => c.text.trim()).where((o) => o.isNotEmpty).toList()
+        ? _optionCtrls
+            .map((c) => c.text.trim())
+            .where((o) => o.isNotEmpty)
+            .toList()
         : <String>[];
 
-    final question = Question(
-      id: widget.existing?.id ?? '', // id assigned by the store on add
+    Navigator.of(context).pop(Question(
+      id: widget.existing?.id ?? '',
       title: title,
       type: _type,
       options: options,
-    );
-    Navigator.of(context).pop(question);
+    ));
   }
 
   @override
   Widget build(BuildContext context) {
+    final t = context.watch<TranslationService>();
     final isEditing = widget.existing != null;
+
     return AlertDialog(
-      title: Text(isEditing ? 'Edit Question' : 'New Question'),
+      title: Text(
+        isEditing ? t.tr('edit_question_dialog_title') : t.tr('new_question_dialog_title'),
+      ),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -143,7 +148,7 @@ class _QuestionFormDialogState extends State<_QuestionFormDialog> {
               controller: _titleCtrl,
               autofocus: true,
               decoration: InputDecoration(
-                labelText: 'Question title',
+                labelText: t.tr('question_title_label'),
                 errorText: _titleError,
                 border: const OutlineInputBorder(),
               ),
@@ -156,17 +161,21 @@ class _QuestionFormDialogState extends State<_QuestionFormDialog> {
 
             // Type dropdown
             InputDecorator(
-              decoration: const InputDecoration(
-                labelText: 'Question type',
-                border: OutlineInputBorder(),
-                contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: InputDecoration(
+                labelText: t.tr('question_type_label'),
+                border: const OutlineInputBorder(),
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               ),
               child: DropdownButton<QuestionType>(
                 value: _type,
                 isExpanded: true,
                 underline: const SizedBox.shrink(),
-                items: QuestionType.values.map((t) {
-                  return DropdownMenuItem(value: t, child: Text(t.displayName));
+                items: QuestionType.values.map((type) {
+                  return DropdownMenuItem(
+                    value: type,
+                    child: Text(t.tr(type.labelKey)),
+                  );
                 }).toList(),
                 onChanged: _onTypeChanged,
               ),
@@ -176,7 +185,7 @@ class _QuestionFormDialogState extends State<_QuestionFormDialog> {
             if (_type == QuestionType.multipleChoice) ...[
               const SizedBox(height: 16),
               Text(
-                'Options',
+                t.tr('options_section'),
                 style: Theme.of(context).textTheme.labelLarge,
               ),
               const SizedBox(height: 8),
@@ -191,7 +200,7 @@ class _QuestionFormDialogState extends State<_QuestionFormDialog> {
                         child: TextField(
                           controller: ctrl,
                           decoration: InputDecoration(
-                            labelText: 'Option ${i + 1}',
+                            labelText: t.tr('option_label', ['${i + 1}']),
                             border: const OutlineInputBorder(),
                             isDense: true,
                           ),
@@ -200,7 +209,7 @@ class _QuestionFormDialogState extends State<_QuestionFormDialog> {
                       IconButton(
                         icon: const Icon(Icons.remove_circle_outline),
                         color: Colors.red,
-                        tooltip: 'Remove option',
+                        tooltip: t.tr('remove_option'),
                         onPressed: _optionCtrls.length > 2
                             ? () => _removeOption(i)
                             : null,
@@ -212,7 +221,7 @@ class _QuestionFormDialogState extends State<_QuestionFormDialog> {
               TextButton.icon(
                 onPressed: _addOption,
                 icon: const Icon(Icons.add),
-                label: const Text('Add option'),
+                label: Text(t.tr('add_option')),
               ),
             ],
           ],
@@ -221,11 +230,11 @@ class _QuestionFormDialogState extends State<_QuestionFormDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
+          child: Text(t.tr('cancel')),
         ),
         FilledButton(
-          onPressed: _submit,
-          child: Text(isEditing ? 'Save' : 'Add'),
+          onPressed: () => _submit(t),
+          child: Text(isEditing ? t.tr('save') : t.tr('add')),
         ),
       ],
     );

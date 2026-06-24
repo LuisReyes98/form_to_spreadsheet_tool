@@ -1,13 +1,26 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import 'services/question_store.dart';
+import 'services/translations_store.dart';
 import 'views/answer_view.dart';
 import 'views/editor_view.dart';
+import 'widgets/forms_drawer.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await questionStore.load();
-  runApp(const FormToExcelApp());
+  final store = FormStore();
+  final t = TranslationService();
+  await Future.wait([store.load(), t.load()]);
+  runApp(
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider<FormStore>.value(value: store),
+        ChangeNotifierProvider<TranslationService>.value(value: t),
+      ],
+      child: const FormToExcelApp(),
+    ),
+  );
 }
 
 class FormToExcelApp extends StatelessWidget {
@@ -15,8 +28,9 @@ class FormToExcelApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.watch<TranslationService>();
     return MaterialApp(
-      title: 'Form to Excel',
+      title: t.tr('app_title'),
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.indigo),
@@ -32,25 +46,73 @@ class _AppShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.watch<TranslationService>();
+    final currentForm = context.watch<FormStore>().currentForm;
+    final title = currentForm?.title ?? t.tr('app_title');
+
     return DefaultTabController(
       length: 2,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Form to Excel'),
+          title: Text(title),
           centerTitle: false,
-          bottom: const TabBar(
+          bottom: TabBar(
             tabs: [
-              Tab(icon: Icon(Icons.edit_note), text: 'Questions'),
-              Tab(icon: Icon(Icons.assignment), text: 'Answer'),
+              Tab(icon: const Icon(Icons.edit_note), text: t.tr('tab_questions')),
+              Tab(icon: const Icon(Icons.assignment), text: t.tr('tab_answer')),
             ],
           ),
         ),
-        body: const TabBarView(
-          children: [
-            EditorView(),
-            AnswerView(),
-          ],
-        ),
+        drawer: const FormsDrawer(),
+        body: currentForm == null
+            ? _NoFormSelected(t: t)
+            : const TabBarView(
+                children: [
+                  EditorView(),
+                  AnswerView(),
+                ],
+              ),
+      ),
+    );
+  }
+}
+
+class _NoFormSelected extends StatelessWidget {
+  final TranslationService t;
+  const _NoFormSelected({required this.t});
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Icons.folder_open_outlined,
+            size: 72,
+            color: Theme.of(context).colorScheme.outlineVariant,
+          ),
+          const SizedBox(height: 16),
+          Text(
+            t.tr('no_form_selected'),
+            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                  color: Theme.of(context).colorScheme.outline,
+                ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            t.tr('no_form_selected_hint'),
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: Theme.of(context).colorScheme.outline,
+                ),
+          ),
+          const SizedBox(height: 24),
+          FilledButton.icon(
+            onPressed: () => Scaffold.of(context).openDrawer(),
+            icon: const Icon(Icons.menu),
+            label: Text(t.tr('open_forms')),
+          ),
+        ],
       ),
     );
   }
