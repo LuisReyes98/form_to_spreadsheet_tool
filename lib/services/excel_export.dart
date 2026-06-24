@@ -37,11 +37,7 @@ bool exportToExcel(
     for (final q in questions) {
       final raw = answers[q.id];
       final answerText = _formatAnswer(q, raw, t);
-      sheet.appendRow([
-        TextCellValue(q.title),
-        TextCellValue(t.tr(q.type.labelKey)),
-        TextCellValue(answerText),
-      ]);
+      sheet.appendRow([TextCellValue(q.title), TextCellValue(t.tr(q.type.labelKey)), TextCellValue(answerText)]);
     }
 
     // On web this triggers a browser download and also returns the bytes.

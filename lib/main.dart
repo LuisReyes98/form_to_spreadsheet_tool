@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:form_to_excel_tool/utils/colors.dart';
 import 'package:provider/provider.dart';
 
 import 'services/question_store.dart';
@@ -32,10 +33,7 @@ class FormToExcelApp extends StatelessWidget {
     return MaterialApp(
       title: t.tr('app_title'),
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.indigo),
-        useMaterial3: true,
-      ),
+      theme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue), useMaterial3: true),
       home: const _AppShell(),
     );
   }
@@ -49,14 +47,22 @@ class _AppShell extends StatelessWidget {
     final t = context.watch<TranslationService>();
     final currentForm = context.watch<FormStore>().currentForm;
     final title = currentForm?.title ?? t.tr('app_title');
+    final theme = Theme.of(context);
 
     return DefaultTabController(
       length: 2,
       child: Scaffold(
         appBar: AppBar(
-          title: Text(title),
+          iconTheme: IconThemeData(color: validateColorFromSurface(theme.primaryColor)),
+          title: Text(
+            title,
+            style: theme.textTheme.titleLarge?.copyWith(color: validateColorFromSurface(theme.primaryColor)),
+          ),
           centerTitle: false,
+          backgroundColor: theme.primaryColor,
           bottom: TabBar(
+            labelColor: validateColorFromSurface(theme.primaryColor),
+            unselectedLabelColor: validateColorFromSurface(theme.primaryColor).withOpacity(0.6),
             tabs: [
               Tab(icon: const Icon(Icons.edit_note), text: t.tr('tab_questions')),
               Tab(icon: const Icon(Icons.assignment), text: t.tr('tab_answer')),
@@ -64,14 +70,7 @@ class _AppShell extends StatelessWidget {
           ),
         ),
         drawer: const FormsDrawer(),
-        body: currentForm == null
-            ? _NoFormSelected(t: t)
-            : const TabBarView(
-                children: [
-                  EditorView(),
-                  AnswerView(),
-                ],
-              ),
+        body: currentForm == null ? _NoFormSelected(t: t) : const TabBarView(children: [EditorView(), AnswerView()]),
       ),
     );
   }
@@ -87,24 +86,16 @@ class _NoFormSelected extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            Icons.folder_open_outlined,
-            size: 72,
-            color: Theme.of(context).colorScheme.outlineVariant,
-          ),
+          Icon(Icons.folder_open_outlined, size: 72, color: Theme.of(context).colorScheme.outlineVariant),
           const SizedBox(height: 16),
           Text(
             t.tr('no_form_selected'),
-            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  color: Theme.of(context).colorScheme.outline,
-                ),
+            style: Theme.of(context).textTheme.headlineSmall?.copyWith(color: Theme.of(context).colorScheme.outline),
           ),
           const SizedBox(height: 8),
           Text(
             t.tr('no_form_selected_hint'),
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: Theme.of(context).colorScheme.outline,
-                ),
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.outline),
           ),
           const SizedBox(height: 24),
           FilledButton.icon(
